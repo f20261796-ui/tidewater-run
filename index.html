@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidewater Run</title>
+<meta name="claude:search" content="A 3D driving game in the browser with day, evening and full-moon night, clear, rain and snow weather, and a coast road with drift corners. The player picks and paints one of five cars, then drives it along a coastal highway, overtakes traffic, earns boost from close passes and races to checkpoints before time runs out, to the player's own songs. Wet reflective road, moonlit sea and a city skyline. An arcade racer in the spirit of classic checkpoint racing games.">
+<link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,400;0,600;1,600;1,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3f6f4;--hot:#ff6b4a;--sea:#8fd6cf}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#07131c;color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 10px #000a;opacity:0;transition:opacity .4s;font-variant-numeric:tabular-nums}
+body.play .hud{opacity:1}
+.hud b{display:block;font-weight:600;font-style:italic;line-height:1}
+.hud span{font-size:14px;opacity:.85}
+#dist{position:absolute;left:24px;top:20px}#dist b{font-size:30px}
+#time{position:absolute;left:50%;top:16px;transform:translateX(-50%);text-align:center}#time b{font-size:54px;font-weight:800}
+#time.low b{color:var(--hot)}#fine{position:absolute;left:100%;top:6px;margin-left:12px;font-size:38px;font-weight:800;line-height:1;color:var(--hot);opacity:0}#fine.go{animation:fine 1.5s ease-out}@keyframes fine{0%{opacity:0;transform:translateY(14px) scale(1.5)}12%{opacity:1;transform:none}60%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}@media(prefers-reduced-motion:reduce){@keyframes fine{0%,80%{opacity:1}100%{opacity:0}}}
+#spd{position:absolute;right:28px;bottom:24px;text-align:right}#spd b{font-size:84px;font-weight:800;letter-spacing:-.03em}
+#bar{width:190px;height:8px;margin:8px 0 2px auto;background:#fff3;transform:skewX(-20deg)}#bar i{display:block;height:100%;width:0;background:var(--sea)}
+#msg{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:30px;font-weight:600;font-style:italic;opacity:0;transition:opacity .25s}
+#card{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:clamp(22px,5vw,64px);background:linear-gradient(0deg,#051019e8,#05101988 50%,#0000 85%)}
+#card[hidden]{display:none}
+h1{font-size:clamp(42px,8vw,84px);font-weight:800;font-style:italic;line-height:1;letter-spacing:-.03em;margin:0 0 10px}
+#card p{margin:0 0 18px;max-width:38ch;font-size:17px}
+#keys{font-size:15px;opacity:.88}
+#garage{display:grid;grid-template-columns:auto auto;gap:14px 30px;align-items:center;margin:0 0 20px}
+#pickcar{display:flex;align-items:center;gap:6px}#pickcar div{width:176px;text-align:center}#pickcar b{display:block;font-size:26px;font-weight:600;line-height:1.15}#pickcar span{display:block;font-size:14px;line-height:1.3;min-height:2.6em}
+#pickcar button{width:44px;min-height:44px;padding:0;background:#fff2;color:var(--ink);font-size:24px;line-height:1}#pickcar button:hover{background:#fff4}
+#stats{display:grid;grid-template-columns:auto 120px auto;gap:5px 12px;align-items:center;font-size:14px;line-height:1.3;margin:0}#stats i{display:block;height:6px;background:#fff3}#stats i u{display:block;height:100%;background:var(--sea);transition:width .25s}
+#colors{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}#colors button{width:44px;min-height:44px;padding:0;background:none;display:grid;place-items:center}
+#colors button::before{content:"";width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #fff7}#colors button[aria-pressed=true]::before{box-shadow:0 0 0 2px #07131c,0 0 0 4px var(--ink)}
+#drift{position:fixed;left:50%;top:33%;transform:translate(-50%,-8px);opacity:0;transition:opacity .18s,transform .18s;text-align:center;font-style:italic;pointer-events:none;color:#fff;text-shadow:0 2px 14px #000a}#drift.on{opacity:1;transform:translate(-50%,0)}#drift b{font-size:clamp(34px,5vw,60px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}#drift i{font-size:26px;font-weight:800;color:#ffb35c;margin-left:8px}#drift span{display:block;font-size:15px;font-style:normal;opacity:.85}body:not(.play) #drift{display:none}
+#weather,#times{grid-column:1/-1;display:flex;gap:4px}@media(min-width:601px){#times{grid-column:1}#weather{grid-column:2}}@media(max-height:680px) and (min-width:601px){#card h1{font-size:50px;margin-bottom:6px}#card p{margin-bottom:10px;line-height:1.35}}#weather button,#times button{background:#fff2;color:var(--ink);min-height:44px;padding:0 18px;font-size:16px}#weather button:hover,#times button:hover{background:#fff4}#weather button[aria-pressed=true],#times button[aria-pressed=true]{background:var(--ink);color:#07131c}
+@media(min-aspect-ratio:1/1){#card{background:linear-gradient(90deg,#051019e0,#051019a8 38%,#0000 66%)}}
+@media(prefers-reduced-motion:reduce){#stats u{transition:none}}
+button{font:600 18px Saira,system-ui,sans-serif;color:#1b0803;background:var(--hot);border:0;min-height:50px;padding:0 30px;cursor:pointer;border-radius:4px}
+button:hover{background:#ff8569}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#tools{position:fixed;right:20px;top:18px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:2}
+#tools button{background:#07131c99;color:var(--ink);min-height:44px;padding:0 16px;font-size:15px;font-variant-numeric:tabular-nums}
+#tools button:hover{background:#17303f}
+#panel{background:#07131cd9;border-radius:4px;padding:14px 16px 16px;width:218px}#panel[hidden]{display:none}
+#panel p{margin:0;font-size:14px;line-height:1.4}#panel p b{font-size:34px;font-weight:600;line-height:1.1}
+#mpanel{background:#07131cfa;border-radius:4px;padding:14px 16px 16px;width:264px;max-height:calc(100vh - 190px);overflow-y:auto;touch-action:pan-y}#mpanel[hidden]{display:none}#mpanel p{margin:0;font-size:14px;line-height:1.4}
+#song{font-weight:600;font-size:16px!important;overflow-wrap:anywhere}#mctl{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0}#tools #mctl button{background:#fff1;padding:0 8px}#tools #mctl button:hover{background:#fff3}#tools #mctl button:disabled{opacity:.45;cursor:default}#tools #mctl #pick{grid-column:1/-1;background:var(--hot);color:#1b0803}#tools #mctl #pick:hover{background:#ff8569}
+#mpanel label{display:grid;grid-template-columns:62px 1fr;gap:12px;align-items:center;font-size:14px;min-height:44px}#vol,#wvol{width:100%;accent-color:var(--sea);touch-action:pan-x}
+#songs{list-style:none;margin:0 0 8px;padding:0;max-height:190px;overflow-y:auto;touch-action:pan-y}#songs li{display:grid;grid-template-columns:minmax(0,1fr) 44px}#tools #songs button{background:none;text-align:left;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tools #songs button+button{text-align:center;padding:0;font-size:20px}#tools #songs button:hover{background:#fff2}#tools #songs button[aria-pressed=true]{color:var(--sea)}
+#music{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#levels{display:grid;gap:4px;margin:12px 0}#tools #levels button{text-align:left;background:#fff1}#tools #levels button:hover{background:#fff3}
+#tools #levels button[aria-pressed=true]{background:var(--ink);color:#07131c}
+.touch,.tc{display:none}body:not(.play) #wbtn,body:not(.play) #tbtn{display:none!important}
+@media(pointer:coarse){.kb{display:none}.tc{display:block}body.play .touch{display:block}.touch button{position:fixed;bottom:22px;width:76px;height:76px;padding:0;background:#07131c88;color:#fff;border:1px solid #fff6;border-radius:50%;font-size:15px;touch-action:none}
+#tl{left:16px}#tr{left:104px}#tb{right:16px}#tk{right:104px}.touch #th{right:60px;bottom:104px}#spd{bottom:198px}}
+@media(max-width:600px){#garage{grid-template-columns:auto;gap:10px;margin-bottom:14px}#card p{font-size:15px;margin-bottom:12px}#colors{gap:2px}#colors button{width:40px}#pickcar div{width:200px}#pickcar span{min-height:0}#stats{display:none}#spd b{font-size:60px}#bar{width:140px}#dist{left:16px;top:18px}#next{display:block;width:92px;line-height:1.25;margin-top:4px}#dist b{font-size:22px}#time b{font-size:44px}#tools{right:12px}#music{max-width:120px}#tools>button{padding:0 11px;font-size:14px}#msg{font-size:23px}}
+@media(max-height:560px){#card{padding:14px 22px}#card h1{font-size:34px;margin-bottom:4px}#card p{margin-bottom:8px;font-size:14px}#card #keys,#card .tc{display:none}#garage{grid-template-columns:auto auto;gap:6px 24px;margin-bottom:10px}#stats{display:grid}#levels{grid-template-columns:1fr 1fr}#tools{top:10px}#card button#go{min-height:44px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<div class="hud">
+ <div id="dist"><b>0.00 km</b><span id="next"></span></div>
+ <div id="time"><b>40</b><span>seconds left</span><em id="fine" aria-hidden="true">−2</em></div>
+ <div id="msg" role="status"></div>
+ <div id="spd"><b>0</b><span>km/h</span><div id="bar"><i></i></div><span>Boost</span></div>
+</div>
+<div id="drift" aria-hidden="true"><b id="dpts">0</b><i id="dx"></i><span>Drift</span></div>
+<div class="touch"><button id="tl">Left</button><button id="tr">Right</button><button id="tk">Brake</button><button id="tb">Boost</button><button id="th">Drift</button></div>
+<main id="card"><h1 id="ttl">Tidewater Run</h1>
+<p id="txt">Reach each checkpoint before the clock runs out. Slip close past traffic to earn boost, and drift through the corners to win back time. Every crash costs 2 seconds.</p>
+<div id="garage"><div id="pickcar"><button id="prev" aria-label="Previous car">‹</button><div aria-live="polite"><b id="carname"></b><span id="carnote"></span></div><button id="nextcar" aria-label="Next car">›</button></div>
+<div id="stats"><span>Top speed</span><i><u id="b1"></u></i><span id="kmh"></span><span>Acceleration</span><i><u id="b2"></u></i><span></span><span>Grip</span><i><u id="b3"></u></i><span></span></div>
+<div id="colors" role="group" aria-label="Paint color"></div><div id="times" role="group" aria-label="Time of day"></div><div id="weather" role="group" aria-label="Weather"></div></div>
+<p id="keys" class="kb">Arrow keys or WASD to drive, Space to drift, Shift to boost, P to pause, C to change car, T for weather, V for time of day, Q for quality, N for next song, M for car sounds</p>
+<p class="tc">The car accelerates by itself. Hold the buttons to steer, brake and boost. Hold Drift while turning to swing the tail out.</p>
+<button id="go" disabled>Loading</button></main>
+<div id="tools"><button id="mute">Car sounds on</button>
+<button id="tbtn" class="tc" aria-label="Change time of day">Evening</button>
+<button id="wbtn" class="tc" aria-label="Change weather">Weather</button>
+<button id="qual" aria-expanded="false" aria-controls="panel">Quality</button>
+<div id="panel" hidden><p><b id="fps">--</b> fps</p><p id="res"></p><div id="levels" role="group" aria-label="Picture quality"></div><p>Auto adjusts itself to stay smooth.</p></div>
+<button id="music" aria-expanded="false" aria-controls="mpanel">Sound</button>
+<div id="mpanel" hidden><p id="song" aria-live="polite">No songs yet</p><div id="mctl"><button id="play" disabled>Play</button><button id="skip" disabled>Next</button><button id="pick">Add songs</button></div>
+<input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple hidden>
+<label for="vol">Songs <input id="vol" type="range" min="0" max="1" step="0.05"></label><label for="wvol">Weather <input id="wvol" type="range" min="0" max="1" step="0.05"></label><ul id="songs" aria-label="Your songs"></ul><p id="mnote"></p></div></div>
+<script type="module">
+import('./game.js').catch(e => { console.error(e); document.getElementById('txt').textContent = 'The 3D engine could not start. Check your connection and that this browser supports WebGL 2, then reload.'; document.getElementById('go').textContent = 'Unavailable'; });
+</script>
+</body></html>
